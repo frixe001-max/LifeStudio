@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Hikaye Atölyesi - Metin RPG</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #12181a; --bg-vignette:#0a0e0f;
+    --parchment:#e9dfc4; --parchment-dark:#d9caa0;
+    --ink:#2a231a; --ink-soft:#4a4030;
+    --copper:#4f7a6b; --copper-bright:#6fa08d;
+    --ember:#c9822f; --danger:#7a2e2e; --gold:#b8933f;
+    --display:'Cinzel',serif; --body:'EB Garamond',serif; --mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{margin:0; background:radial-gradient(ellipse at center, var(--bg) 0%, var(--bg-vignette) 100%);
+    color:var(--parchment); font-family:var(--body); min-height:100vh; padding:24px; display:flex; justify-content:center;}
+  .app{width:100%; max-width:1100px;}
+  h1,h2,h3{font-family:var(--display); letter-spacing:0.04em; margin:0;}
+  .title-bar{display:flex; align-items:center; justify-content:space-between;
+    padding-bottom:14px; border-bottom:1px solid rgba(184,147,63,0.35); margin-bottom:18px;}
+  .title-bar h1{font-size:1.5rem; color:var(--gold); text-shadow:0 0 18px rgba(201,130,47,0.35);}
+  .mode-tabs{display:flex; gap:8px;}
+  .mode-tabs button{
+    font-family:var(--mono); font-size:0.8rem; padding:8px 16px; border-radius:4px;
+    border:1px solid rgba(184,147,63,0.35); background:transparent; color:var(--parchment); cursor:pointer;
+  }
+  .mode-tabs button.active{background:var(--copper); border-color:var(--copper-bright); color:#fff;}
+
+  /* ---------- EDITOR ---------- */
+  #editor{display:none;}
+  #editor.show{display:block;}
+  .editor-layout{display:grid; grid-template-columns:180px 1fr; gap:20px;}
+  .editor-nav{display:flex; flex-direction:column; gap:6px;}
+  .editor-nav button{
+    text-align:left; font-family:var(--mono); font-size:0.8rem; padding:10px 12px; border-radius:4px;
+    border:1px solid rgba(184,147,63,0.2); background:rgba(233,223,196,0.03); color:var(--parchment); cursor:pointer;
+  }
+  .editor-nav button.active{background:rgba(184,147,63,0.18); border-color:var(--gold); color:var(--gold);}
+  .editor-nav .io-btn{margin-top:14px; border-color:rgba(111,160,141,0.4); color:var(--copper-bright);}
+  .section{display:none;}
+  .section.show{display:block;}
+  .card{
+    background:rgba(233,223,196,0.05); border:1px solid rgba(184,147,63,0.2); border-radius:6px;
+    padding:14px 16px; margin-bottom:10px;
+  }
+  .card-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+  .card-head strong{font-size:1rem; color:var(--gold);}
+  .card p{margin:4px 0; font-size:0.92rem; color:rgba(233,223,196,0.8);}
+  .card-actions button{
+    font-family:var(--mono); font-size:0.72rem; padding:4px 10px; margin-left:6px; border-radius:3px;
+    border:1px solid rgba(184,147,63,0.3); background:transparent; color:var(--parchment); cursor:pointer;
+  }
+  .card-actions button.danger{color:#d67a7a; border-color:rgba(214,122,122,0.4);}
+  .form-box{
+    background:rgba(233,223,196,0.04); border:1px solid rgba(184,147,63,0.3); border-radius:6px;
+    padding:18px; margin-top:18px;
+  }
+  .form-box h3{margin-bottom:14px; font-size:0.95rem; color:var(--gold);}
+  .field{margin-bottom:12px;}
+  .field label{display:block; font-family:var(--mono); font-size:0.75rem; color:var(--copper-bright); margin-bottom:5px; text-transform:uppercase; letter-spacing:0.05em;}
+  .field input[type=text], .field input[type=number], .field textarea, .field select{
+    width:100%; padding:8px 10px; border-radius:4px; border:1px solid rgba(184,147,63,0.3);
+    background:rgba(0,0,0,0.2); color:var(--parchment); font-family:var(--body); font-size:0.95rem;
+  }
+  .field textarea{min-height:70px; font-family:var(--body);}
+  .field-row{display:grid; grid-template-columns:1fr 1fr; gap:12px;}
+  .checkbox-grid{display:flex; flex-wrap:wrap; gap:10px;}
+  .checkbox-grid label{display:flex; align-items:center; gap:6px; font-family:var(--body); font-size:0.88rem; text-transform:none; letter-spacing:0; color:var(--parchment);}
+  .checkbox-grid input{width:auto;}
+  .hint{font-size:0.78rem; color:rgba(233,223,196,0.5); margin-top:-6px; margin-bottom:12px;}
+  .save-btn{
+    font-family:var(--mono); font-size:0.85rem; padding:9px 18px; border-radius:4px; border:none;
+    background:var(--copper); color:#fff; cursor:pointer;
+  }
+  .save-btn:hover{background:var(--copper-bright);}
+  .cancel-btn{
+    font-family:var(--mono); font-size:0.85rem; padding:9px 18px; border-radius:4px;
+    border:1px solid rgba(184,147,63,0.3); background:transparent; color:var(--parchment); cursor:pointer; margin-left:8px;
+  }
+  .empty-hint{color:rgba(233,223,196,0.35); font-style:italic; font-size:0.9rem;}
+  #import-file{display:none;}
+
+  /* ---------- PLAY (oyun ekranı) ---------- */
+  #play{display:none;}
+  #play.show{display:block;}
+  .play-grid{display:grid; grid-template-columns:1fr 300px; gap:20px;}
+  @media (max-width:800px){.play-grid{grid-template-columns:1fr;}}
+  .compass{display:flex; gap:6px; font-family:var(--mono); font-size:0.72rem; margin-bottom:12px; justify-content:flex-end;}
+  .compass span{width:26px;height:26px; display:flex;align-items:center;justify-content:center; border:1px solid rgba(184,147,63,0.3);
+    border-radius:50%; color:rgba(233,223,196,0.3);}
+  .compass span.active{color:var(--bg); background:var(--copper-bright); border-color:var(--copper-bright); box-shadow:0 0 10px rgba(111,160,141,0.6);}
+  .journal{background:linear-gradient(180deg, var(--parchment) 0%, var(--parchment-dark) 100%); color:var(--ink);
+    border-radius:4px; box-shadow:0 20px 50px rgba(0,0,0,0.5), inset 0 0 60px rgba(74,64,48,0.15);
+    display:flex; flex-direction:column; min-height:520px; position:relative; overflow:hidden;}
+  .location-name{font-size:1.15rem; padding:18px 24px 12px; border-bottom:1px solid rgba(74,64,48,0.2); display:flex; justify-content:space-between; align-items:baseline;}
+  .location-name .tag{font-family:var(--mono); font-size:0.65rem; color:var(--ink-soft); letter-spacing:0.08em; text-transform:uppercase;}
+  #log{flex:1; overflow-y:auto; padding:16px 24px; font-size:1.06rem; line-height:1.65;}
+  #log p{margin:0 0 12px 0;}
+  #log .sys{color:var(--ink-soft); font-style:italic; font-size:0.95rem;}
+  #log .cmd{color:var(--copper); font-family:var(--mono); font-size:0.85rem;}
+  #log .cmd::before{content:"› "; opacity:0.6;}
+  #log .npc{color:var(--danger); font-weight:600;}
+  #log .good{color:#3d6b4a; font-weight:600;}
+  .input-row{display:flex; border-top:1px solid rgba(74,64,48,0.25); background:rgba(0,0,0,0.03);}
+  .input-row span{padding:14px 6px 14px 20px; font-family:var(--mono); color:var(--ink-soft);}
+  .input-row input{flex:1; border:none; background:transparent; font-family:var(--mono); font-size:0.95rem; color:var(--ink); padding:14px 20px 14px 0; outline:none;}
+  .sidebar{display:flex; flex-direction:column; gap:16px;}
+  .panel{background:rgba(233,223,196,0.04); border:1px solid rgba(184,147,63,0.25); border-radius:4px; padding:16px 18px;}
+  .panel h3{font-size:0.85rem; color:var(--gold); letter-spacing:0.08em; margin-bottom:12px; text-transform:uppercase;}
+  .stat-row{display:flex; justify-content:space-between; font-family:var(--mono); font-size:0.85rem; margin-bottom:8px; color:rgba(233,223,196,0.85);}
+  .bar{height:6px; background:rgba(0,0,0,0.3); border-radius:3px; overflow:hidden; margin-bottom:10px;}
+  .bar-fill{height:100%; transition:width .4s ease;}
+  .bar-fill.hp{background:linear-gradient(90deg,var(--danger),#a8453f);}
+  .bar-fill.mp{background:linear-gradient(90deg,var(--copper),var(--copper-bright));}
+  .bar-fill.xp{background:linear-gradient(90deg,var(--ember),var(--gold));}
+  #inventory-list, #quest-list{list-style:none; margin:0; padding:0; font-size:0.88rem;}
+  #inventory-list li, #quest-list li{padding:6px 0; border-bottom:1px dashed rgba(184,147,63,0.15); color:rgba(233,223,196,0.85);}
+  .help-btn{font-family:var(--mono); font-size:0.75rem; background:none; border:1px solid rgba(184,147,63,0.3); color:var(--gold);
+    padding:6px 10px; border-radius:3px; cursor:pointer; width:100%; margin-top:4px;}
+  .help-btn:hover{background:rgba(184,147,63,0.12);}
+  .no-content-msg{padding:40px 24px; text-align:center; color:var(--ink-soft);}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="title-bar">
+    <h1 id="game-title">Hikaye Atölyesi</h1>
+    <div class="mode-tabs">
+      <button id="tab-editor-btn" class="active" onclick="switchMode('editor')">✎ İçerik Düzenle</button>
+      <button id="tab-play-btn" onclick="switchMode('play')">▶ Oyna</button>
+    </div>
+  </div>
+
+  <!-- ============ EDİTÖR ============ -->
+  <div id="editor" class="show">
+    <div class="editor-layout">
+      <div class="editor-nav">
+        <button class="active" onclick="switchSection('locations')">Lokasyonlar</button>
+        <button onclick="switchSection('items')">Eşyalar</button>
+        <button onclick="switchSection('npcs')">Karakterler</button>
+        <button onclick="switchSection('quests')">Görevler</button>
+        <button onclick="switchSection('settings')">Ayarlar</button>
+        <button class="io-btn" onclick="exportContent()">⬇ İçeriği İndir</button>
+        <button class="io-btn" onclick="document.getElementById('import-file').click()">⬆ İçerik Yükle</button>
+        <input type="file" id="import-file" accept=".json" onchange="importContent(event)">
+      </div>
+
+      <div id="editor-body">
+        <!-- LOKASYONLAR -->
+        <div class="section show" id="sec-locations">
+          <h2 style="font-size:1.1rem; margin-bottom:12px;">Lokasyonlar</h2>
+          <div id="locations-list"></div>
+          <div class="form-box">
+            <h3 id="loc-form-title">Yeni Lokasyon Ekle</h3>
+            <div class="field"><label>Yer Adı</label><input type="text" id="loc-title" placeholder="örn: Köy Meydanı"></div>
+            <div class="field"><label>Etiket (isteğe bağlı)</label><input type="text" id="loc-tag" placeholder="örn: yerleşim, zindan, orman"></div>
+            <div class="field"><label>Açıklama</label><textarea id="loc-desc" placeholder="Oyuncu buraya girince ne görür/okur?"></textarea></div>
+            <div class="field-row">
+              <div class="field"><label>Kuzeyde ne var?</label><select id="loc-exit-kuzey"></select></div>
+              <div class="field"><label>Güneyde ne var?</label><select id="loc-exit-guney"></select></div>
+            </div>
+            <div class="field-row">
+              <div class="field"><label>Doğuda ne var?</label><select id="loc-exit-dogu"></select></div>
+              <div class="field"><label>Batıda ne var?</label><select id="loc-exit-bati"></select></div>
+            </div>
+            <div class="hint">İpucu: karşılıklı geçiş istiyorsanız (örn. A'dan doğuya gidince B'ye varılıyorsa, B'den de batıya gidince A'ya dönülsün istiyorsanız) B lokasyonunu da düzenleyip batı yönünü A olarak ayarlamanız gerekir.</div>
+            <div class="field"><label>Burada duran eşyalar</label><div class="checkbox-grid" id="loc-items-check"></div></div>
+            <div class="field"><label>Burada duran karakterler</label><div class="checkbox-grid" id="loc-npcs-check"></div></div>
+            <div class="field"><label>Buraya girince hangi görev tamamlansın? (isteğe bağlı)</label><select id="loc-completes-quest"></select></div>
+            <button class="save-btn" onclick="saveLocation()">Kaydet</button>
+            <button class="cancel-btn" onclick="resetLocationForm()">Temizle</button>
+          </div>
+        </div>
+
+        <!-- EŞYALAR -->
+        <div class="section" id="sec-items">
+          <h2 style="font-size:1.1rem; margin-bottom:12px;">Eşyalar</h2>
+          <div id="items-list"></div>
+          <div class="form-box">
+            <h3 id="item-form-title">Yeni Eşya Ekle</h3>
+            <div class="field"><label>Eşya Adı</label><input type="text" id="item-name" placeholder="örn: Şifa İksiri"></div>
+            <div class="field"><label>Açıklama</label><textarea id="item-desc" placeholder="Bu eşya nasıl görünüyor / ne işe yarıyor?"></textarea></div>
+            <div class="field-row">
+              <div class="field"><label>Tür</label>
+                <select id="item-type">
+                  <option value="diğer">Diğer</option>
+                  <option value="silah">Silah</option>
+                  <option value="iksir">İksir</option>
+                  <option value="yiyecek">Yiyecek</option>
+                  <option value="görev_eşyası">Görev Eşyası</option>
+                </select>
+              </div>
+              <div class="field"><label>Can Yenileme (iksir/yiyecek değilse 0)</label><input type="number" id="item-heal" value="0"></div>
+            </div>
+            <button class="save-btn" onclick="saveItem()">Kaydet</button>
+            <button class="cancel-btn" onclick="resetItemForm()">Temizle</button>
+          </div>
+        </div>
+
+        <!-- NPC -->
+        <div class="section" id="sec-npcs">
+          <h2 style="font-size:1.1rem; margin-bottom:12px;">Karakterler</h2>
+          <div id="npcs-list"></div>
+          <div class="form-box">
+            <h3 id="npc-form-title">Yeni Karakter Ekle</h3>
+            <div class="field"><label>Karakter Adı</label><input type="text" id="npc-name" placeholder="örn: Demirci Orin"></div>
+            <div class="field"><label>Söyledikleri (her satır ayrı bir söz, oyuncu konuşunca rastgele biri seçilir)</label>
+              <textarea id="npc-lines" placeholder="Bir şey mi lazım, gezgin?&#10;Doğuya pek gitme, tehlikeli."></textarea>
+            </div>
+            <button class="save-btn" onclick="saveNpc()">Kaydet</button>
+            <button class="cancel-btn" onclick="resetNpcForm()">Temizle</button>
+          </div>
+        </div>
+
+        <!-- GÖREVLER -->
+        <div class="section" id="sec-quests">
+          <h2 style="font-size:1.1rem; margin-bottom:12px;">Görevler</h2>
+          <div id="quests-list"></div>
+          <div class="form-box">
+            <h3 id="quest-form-title">Yeni Görev Ekle</h3>
+            <div class="field"><label>Görev Başlığı</label><input type="text" id="quest-title" placeholder="örn: Kayıp Kervan"></div>
+            <div class="field"><label>Görev Açıklaması</label><textarea id="quest-desc" placeholder="Oyuncu ne yapmalı?"></textarea></div>
+            <div class="hint">Bu görevi bir lokasyonla ilişkilendirmek için, "Lokasyonlar" sekmesinde ilgili yerin "Buraya girince hangi görev tamamlansın?" alanından seçin.</div>
+            <button class="save-btn" onclick="saveQuest()">Kaydet</button>
+            <button class="cancel-btn" onclick="resetQuestForm()">Temizle</button>
+          </div>
+        </div>
+
+        <!-- AYARLAR -->
+        <div class="section" id="sec-settings">
+          <h2 style="font-size:1.1rem; margin-bottom:12px;">Oyun Ayarları</h2>
+          <div class="form-box" style="margin-top:0;">
+            <div class="field"><label>Oyunun Adı</label><input type="text" id="set-title" placeholder="örn: Unutulmuş Diyarlar"></div>
+            <div class="field"><label>Oyuncunun Başlangıç Adı</label><input type="text" id="set-player-name" placeholder="örn: İsimsiz Gezgin"></div>
+            <div class="field-row">
+              <div class="field"><label>Başlangıç Lokasyonu</label><select id="set-start-location"></select></div>
+              <div class="field"><label>Başlangıç Altını</label><input type="number" id="set-start-gold" value="0"></div>
+            </div>
+            <div class="field"><label>Başlangıç Envanteri</label><div class="checkbox-grid" id="set-start-items-check"></div></div>
+            <div class="field"><label>Başlangıç Görevleri</label><div class="checkbox-grid" id="set-start-quests-check"></div></div>
+            <button class="save-btn" onclick="saveSettings()">Ayarları Kaydet</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ OYUN (Oyna) ============ -->
+  <div id="play">
+    <div id="play-inner"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================================
+   İÇERİK: Bunu artık formlardan dolduracaksınız, kod düzenlemenize gerek yok.
+   Bu obje sadece programın hafızasında tutuluyor; değişikliklerinizi
+   kaybetmemek için soldaki "İçeriği İndir" ile bir dosyaya kaydedin,
+   bir sonraki sefer "İçerik Yükle" ile geri yükleyin.
+   ========================================================================= */
+let content = {
+  meta: { title: "Hikaye Atölyesi", playerName: "İsimsiz Gezgin", startLocation: "", startGold: 0, startItems: [], startQuests: [] },
+  locations: {},
+  items: {},
+  npcs: {},
+  quests: {}
+};
+
+let editingLocId = null, editingItemId = null, editingNpcId = null, editingQuestId = null;
+
+function slugify(str){
+  const map = {ç:'c',Ç:'c',ğ:'g',Ğ:'g',ı:'i',İ:'i',ö:'o',Ö:'o',ş:'s',Ş:'s',ü:'u',Ü:'u'};
+  let s = str.split('').map(ch => map[ch] || ch).join('').toLowerCase();
+  s = s.replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+  if(!s) s = 'oge';
+  let base = s, i = 2;
+  while(content.locations[s] || content.items[s] || content.npcs[s] || content.quests[s]){
+    s = base + '_' + i; i++;
+  }
+  return s;
+}
+
+/* ---------- Mode / section switching ---------- */
+function switchMode(mode){
+  document.getElementById('editor').classList.toggle('show', mode === 'editor');
+  document.getElementById('play').classList.toggle('show', mode === 'play');
+  document.getElementById('tab-editor-btn').classList.toggle('active', mode === 'editor');
+  document.getElementById('tab-play-btn').classList.toggle('active', mode === 'play');
+  if(mode === 'play') startPlay();
+}
+function switchSection(name){
+  document.querySelectorAll('.section').forEach(el => el.classList.remove('show'));
+  document.getElementById('sec-' + name).classList.add('show');
+  document.querySelectorAll('.editor-nav button').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+  renderAllLists();
+}
+
+/* ---------- Ortak: dropdown/checkbox doldurma ---------- */
+function fillLocationSelect(select, excludeId){
+  select.innerHTML = '<option value="">— Yok —</option>';
+  Object.entries(content.locations).forEach(([id, loc]) => {
+    if(id === excludeId) return;
+    const opt = document.createElement('option');
+    opt.value = id; opt.textContent = loc.title;
+    select.appendChild(opt);
+  });
+}
+function fillQuestSelect(select){
+  select.innerHTML = '<option value="">— Yok —</option>';
+  Object.entries(content.quests).forEach(([id, q]) => {
+    const opt = document.createElement('option');
+    opt.value = id; opt.textContent = q.title;
+    select.appendChild(opt);
+  });
+}
+function fillCheckboxGrid(container, dict, checkedIds, prefix){
+  container.innerHTML = '';
+  const entries = Object.entries(dict);
+  if(entries.length === 0){ container.innerHTML = '<span class="empty-hint">henüz eklenmedi</span>'; return; }
+  entries.forEach(([id, obj]) => {
+    const label = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.value = id; cb.id = prefix + '_' + id;
+    cb.checked = checkedIds.includes(id);
+    label.appendChild(cb);
+    label.appendChild(document.createTextNode(obj.title || obj.name));
+    container.appendChild(label);
+  });
+}
+function getCheckedValues(container){
+  return Array.from(container.querySelectorAll('input[type=checkbox]:checked')).map(cb => cb.value);
+}
+
+/* ---------- LOKASYON formu ---------- */
+function refreshLocationFormOptions(){
+  fillLocationSelect(document.getElementById('loc-exit-kuzey'), editingLocId);
+  fillLocationSelect(document.getElementById('loc-exit-guney'), editingLocId);
+  fillLocationSelect(document.getElementById('loc-exit-dogu'), editingLocId);
+  fillLocationSelect(document.getElementById('loc-exit-bati'), editingLocId);
+  fillQuestSelect(document.getElementById('loc-completes-quest'));
+  const existingItems = editingLocId ? content.locations[editingLocId].items : [];
+  const existingNpcs = editingLocId ? content.locations[editingLocId].npcs : [];
+  fillCheckboxGrid(document.getElementById('loc-items-check'), content.items, existingItems, 'locitem');
+  fillCheckboxGrid(document.getElementById('loc-npcs-check'), content.npcs, existingNpcs, 'locnpc');
+}
+function resetLocationForm(){
+  editingLocId = null;
+  document.getElementById('loc-form-title').textContent = 'Yeni Lokasyon Ekle';
+  document.getElementById('loc-title').value = '';
+  document.getElementById('loc-tag').value = '';
+  document.getElementById('loc-desc').value = '';
+  refreshLocationFormOptions();
+  document.getElementById('loc-exit-kuzey').value = '';
+  document.getElementById('loc-exit-guney').value = '';
+  document.getElementById('loc-exit-dogu').value = '';
+  document.getElementById('loc-exit-bati').value = '';
+  document.getElementById('loc-completes-quest').value = '';
+}
+function saveLocation(){
+  const title = document.getElementById('loc-title').value.trim();
+  if(!title){ alert('Yer adı boş olamaz.'); return; }
+  const id = editingLocId || slugify(title);
+  content.locations[id] = {
+    title,
+    tag: document.getElementById('loc-tag').value.trim(),
+    desc: document.getElementById('loc-desc').value.trim() || '...',
+    exits: {
+      kuzey: document.getElementById('loc-exit-kuzey').value || null,
+      guney: document.getElementById('loc-exit-guney').value || null,
+      dogu: document.getElementById('loc-exit-dogu').value || null,
+      bati: document.getElementById('loc-exit-bati').value || null,
+    },
+    items: getCheckedValues(document.getElementById('loc-items-check')),
+    npcs: getCheckedValues(document.getElementById('loc-npcs-check')),
+    completesQuest: document.getElementById('loc-completes-quest').value || null
+  };
+  Object.keys(content.locations[id].exits).forEach(k => { if(!content.locations[id].exits[k]) delete content.locations[id].exits[k]; });
+  resetLocationForm();
+  renderAllLists();
+}
+function editLocation(id){
+  editingLocId = id;
+  const loc = content.locations[id];
+  document.getElementById('loc-form-title').textContent = 'Düzenle: ' + loc.title;
+  document.getElementById('loc-title').value = loc.title;
+  document.getElementById('loc-tag').value = loc.tag || '';
+  document.getElementById('loc-desc').value = loc.desc;
+  refreshLocationFormOptions();
+  document.getElementById('loc-exit-kuzey').value = loc.exits.kuzey || '';
+  document.getElementById('loc-exit-guney').value = loc.exits.guney || '';
+  document.getElementById('loc-exit-dogu').value = loc.exits.dogu || '';
+  document.getElementById('loc-exit-bati').value = loc.exits.bati || '';
+  document.getElementById('loc-completes-quest').value = loc.completesQuest || '';
+  window.scrollTo({top: document.querySelector('#sec-locations .form-box').offsetTop, behavior:'smooth'});
+}
+function deleteLocation(id){
+  if(!confirm('Bu lokasyonu silmek istediğine emin misin? Buna bağlı çıkışlar da temizlenecek.')) return;
+  delete content.locations[id];
+  Object.values(content.locations).forEach(loc => {
+    Object.keys(loc.exits).forEach(dir => { if(loc.exits[dir] === id) delete loc.exits[dir]; });
+  });
+  if(content.meta.startLocation === id) content.meta.startLocation = '';
+  renderAllLists();
+}
+
+/* ---------- EŞYA formu ---------- */
+function resetItemForm(){
+  editingItemId = null;
+  document.getElementById('item-form-title').textContent = 'Yeni Eşya Ekle';
+  document.getElementById('item-name').value = '';
+  document.getElementById('item-desc').value = '';
+  document.getElementById('item-type').value = 'diğer';
+  document.getElementById('item-heal').value = 0;
+}
+function saveItem(){
+  const name = document.getElementById('item-name').value.trim();
+  if(!name){ alert('Eşya adı boş olamaz.'); return; }
+  const id = editingItemId || slugify(name);
+  content.items[id] = {
+    name,
+    desc: document.getElementById('item-desc').value.trim(),
+    type: document.getElementById('item-type').value,
+    heal: parseInt(document.getElementById('item-heal').value) || 0
+  };
+  resetItemForm();
+  renderAllLists();
+}
+function editItem(id){
+  editingItemId = id;
+  const it = content.items[id];
+  document.getElementById('item-form-title').textContent = 'Düzenle: ' + it.name;
+  document.getElementById('item-name').value = it.name;
+  document.getElementById('item-desc').value = it.desc;
+  document.getElementById('item-type').value = it.type;
+  document.getElementById('item-heal').value = it.heal;
+  window.scrollTo({top: document.querySelector('#sec-items .form-box').offsetTop, behavior:'smooth'});
+}
+function deleteItem(id){
+  if(!confirm('Bu eşyayı silmek istediğine emin misin?')) return;
+  delete content.items[id];
+  Object.values(content.locations).forEach(loc => { loc.items = loc.items.filter(x => x !== id); });
+  content.meta.startItems = content.meta.startItems.filter(x => x !== id);
+  renderAllLists();
+}
+
+/* ---------- NPC formu ---------- */
+function resetNpcForm(){
+  editingNpcId = null;
+  document.getElementById('npc-form-title').textContent = 'Yeni Karakter Ekle';
+  document.getElementById('npc-name').value = '';
+  document.getElementById('npc-lines').value = '';
+}
+function saveNpc(){
+  const name = document.getElementById('npc-name').value.trim();
+  if(!name){ alert('Karakter adı boş olamaz.'); return; }
+  const id = editingNpcId || slugify(name);
+  const lines = document.getElementById('npc-lines').value.split('\n').map(l => l.trim()).filter(Boolean);
+  content.npcs[id] = { name, lines: lines.length ? lines : ['...'] };
+  resetNpcForm();
+  renderAllLists();
+}
+function editNpc(id){
+  editingNpcId = id;
+  const npc = content.npcs[id];
+  document.getElementById('npc-form-title').textContent = 'Düzenle: ' + npc.name;
+  document.getElementById('npc-name').value = npc.name;
+  document.getElementById('npc-lines').value = npc.lines.join('\n');
+  window.scrollTo({top: document.querySelector('#sec-npcs .form-box').offsetTop, behavior:'smooth'});
+}
+function deleteNpc(id){
+  if(!confirm('Bu karakteri silmek istediğine emin misin?')) return;
+  delete content.npcs[id];
+  Object.values(content.locations).forEach(loc => { loc.npcs = loc.npcs.filter(x => x !== id); });
+  renderAllLists();
+}
+
+/* ---------- GÖREV formu ---------- */
+function resetQuestForm(){
+  editingQuestId = null;
+  document.getElementById('quest-form-title').textContent = 'Yeni Görev Ekle';
+  document.getElementById('quest-title').value = '';
+  document.getElementById('quest-desc').value = '';
+}
+function saveQuest(){
+  const title = document.getElementById('quest-title').value.trim();
+  if(!title){ alert('Görev başlığı boş olamaz.'); return; }
+  const id = editingQuestId || slugify(title);
+  content.quests[id] = { title, desc: document.getElementById('quest-desc').value.trim() };
+  resetQuestForm();
+  renderAllLists();
+}
+function editQuest(id){
+  editingQuestId = id;
+  const q = content.quests[id];
+  document.getElementById('quest-form-title').textContent = 'Düzenle: ' + q.title;
+  document.getElementById('quest-title').value = q.title;
+  document.getElementById('quest-desc').value = q.desc;
+  window.scrollTo({top: document.querySelector('#sec-quests .form-box').offsetTop, behavior:'smooth'});
+}
+function deleteQuest(id){
+  if(!confirm('Bu görevi silmek istediğine emin misin?')) return;
+  delete content.quests[id];
+  Object.values(content.locations).forEach(loc => { if(loc.completesQuest === id) loc.completesQuest = null; });
+  content.meta.startQuests = content.meta.startQuests.filter(x => x !== id);
+  renderAllLists();
+}
+
+/* ---------- AYARLAR ---------- */
+function refreshSettingsForm(){
+  document.getElementById('set-title').value = content.meta.title;
+  document.getElementById('set-player-name').value = content.meta.playerName;
+  document.getElementById('set-start-gold').value = content.meta.startGold;
+  fillLocationSelect(document.getElementById('set-start-location'), null);
+  document.getElementById('set-start-location').value = content.meta.startLocation || '';
+  fillCheckboxGrid(document.getElementById('set-start-items-check'), content.items, content.meta.startItems, 'setitem');
+  fillCheckboxGrid(document.getElementById('set-start-quests-check'), content.quests, content.meta.startQuests, 'setquest');
+}
+function saveSettings(){
+  content.meta.title = document.getElementById('set-title').value.trim() || 'Hikaye Atölyesi';
+  content.meta.playerName = document.getElementById('set-player-name').value.trim() || 'İsimsiz Gezgin';
+  content.meta.startLocation = document.getElementById('set-start-location').value;
+  content.meta.startGold = parseInt(document.getElementById('set-start-gold').value) || 0;
+  content.meta.startItems = getCheckedValues(document.getElementById('set-start-items-check'));
+  content.meta.startQuests = getCheckedValues(document.getElementById('set-start-quests-check'));
+  document.getElementById('game-title').textContent = content.meta.title;
+  alert('Ayarlar kaydedildi.');
+}
+
+/* ---------- Listeleri render et ---------- */
+function renderAllLists(){
+  // Lokasyonlar
+  const locList = document.getElementById('locations-list');
+  const locEntries = Object.entries(content.locations);
+  locList.innerHTML = locEntries.length ? '' : '<p class="empty-hint">Henüz lokasyon eklenmedi. Aşağıdaki formla ilk yeri ekleyin.</p>';
+  locEntries.forEach(([id, loc]) => {
+    const exitsText = Object.entries(loc.exits).filter(([,v])=>v).map(([dir,v]) => `${dir}: ${content.locations[v]?.title || v}`).join(', ') || 'yok';
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML = `<div class="card-head"><strong>${loc.title}</strong><div class="card-actions">
+        <button onclick="editLocation('${id}')">Düzenle</button><button class="danger" onclick="deleteLocation('${id}')">Sil</button></div></div>
+        <p>${loc.desc}</p><p style="font-size:0.8rem;">Çıkışlar: ${exitsText}</p>`;
+    locList.appendChild(div);
+  });
+
+  // Eşyalar
+  const itemList = document.getElementById('items-list');
+  const itemEntries = Object.entries(content.items);
+  itemList.innerHTML = itemEntries.length ? '' : '<p class="empty-hint">Henüz eşya eklenmedi.</p>';
+  itemEntries.forEach(([id, it]) => {
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML = `<div class="card-head"><strong>${it.name}</strong><div class="card-actions">
+        <button onclick="editItem('${id}')">Düzenle</button><button class="danger" onclick="deleteItem('${id}')">Sil</button></div></div>
+        <p>${it.desc || ''}</p><p style="font-size:0.8rem;">Tür: ${it.type}${it.heal ? ' · Can yenileme: ' + it.heal : ''}</p>`;
+    itemList.appendChild(div);
+  });
+
+  // NPC
+  const npcList = document.getElementById('npcs-list');
+  const npcEntries = Object.entries(content.npcs);
+  npcList.innerHTML = npcEntries.length ? '' : '<p class="empty-hint">Henüz karakter eklenmedi.</p>';
+  npcEntries.forEach(([id, npc]) => {
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML = `<div class="card-head"><strong>${npc.name}</strong><div class="card-actions">
+        <button onclick="editNpc('${id}')">Düzenle</button><button class="danger" onclick="deleteNpc('${id}')">Sil</button></div></div>
+        <p style="font-size:0.85rem;">"${npc.lines[0]}"${npc.lines.length > 1 ? ' (+' + (npc.lines.length-1) + ' söz daha)' : ''}</p>`;
+    npcList.appendChild(div);
+  });
+
+  // Görevler
+  const questList = document.getElementById('quest-list-editor') || document.getElementById('quests-list');
+  const questEntries = Object.entries(content.quests);
+  questList.innerHTML = questEntries.length ? '' : '<p class="empty-hint">Henüz görev eklenmedi.</p>';
+  questEntries.forEach(([id, q]) => {
+    const div = document.createElement('div'); div.className = 'card';
+    div.innerHTML = `<div class="card-head"><strong>${q.title}</strong><div class="card-actions">
+        <button onclick="editQuest('${id}')">Düzenle</button><button class="danger" onclick="deleteQuest('${id}')">Sil</button></div></div>
+        <p>${q.desc}</p>`;
+    questList.appendChild(div);
+  });
+
+  refreshLocationFormOptions();
+  refreshSettingsForm();
+}
+
+/* ---------- Dışa / İçe aktar ---------- */
+function exportContent(){
+  const blob = new Blob([JSON.stringify(content, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = (content.meta.title || 'oyun').replace(/\s+/g,'_') + '_icerik.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+function importContent(event){
+  const file = event.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try{
+      const loaded = JSON.parse(e.target.result);
+      content = loaded;
+      document.getElementById('game-title').textContent = content.meta.title;
+      renderAllLists();
+      alert('İçerik yüklendi.');
+    } catch(err){ alert('Dosya okunamadı, geçerli bir içerik dosyası seçtiğinden emin ol.'); }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+/* =========================================================================
+   OYUN MOTORU (Oyna sekmesi) — buna dokunmanız gerekmiyor.
+   ========================================================================= */
+let state = null;
+
+function newRuntimeState(){
+  return {
+    name: content.meta.playerName || 'İsimsiz Gezgin',
+    hp: 20, maxHp: 20, mp: 10, maxMp: 10, xp: 0, xpToNext: 50, level: 1,
+    gold: content.meta.startGold || 0,
+    location: content.meta.startLocation,
+    inventory: [...(content.meta.startItems || [])],
+    flags: {},
+    quests: [...(content.meta.startQuests || [])]
+  };
+}
+
+function startPlay(){
+  const playInner = document.getElementById('play-inner');
+  if(!content.meta.startLocation || !content.locations[content.meta.startLocation]){
+    playInner.innerHTML = `<div class="no-content-msg" style="background:var(--parchment); border-radius:6px; color:var(--ink);">
+      <h3>Henüz oynanacak bir şey yok</h3><p>Önce "İçerik Düzenle" sekmesinden en az bir lokasyon ekleyin ve "Ayarlar"dan başlangıç lokasyonu seçin.</p></div>`;
+    return;
+  }
+  state = newRuntimeState();
+  playInner.innerHTML = `
+    <div class="compass" id="compass">
+      <span id="dir-k">K</span><span id="dir-g">G</span><span id="dir-d">D</span><span id="dir-b">B</span>
+    </div>
+    <div class="play-grid">
+      <div class="journal">
+        <div class="location-name"><span id="location-title">—</span><span class="tag" id="location-tag"></span></div>
+        <div id="log"></div>
+        <div class="input-row"><span>&gt;</span><input id="cmd-input" type="text" placeholder="bir komut yaz... (yardım için: yardım)" autocomplete="off"></div>
+      </div>
+      <div class="sidebar">
+        <div class="panel">
+          <h3 id="player-name">Kahraman</h3>
+          <div class="stat-row"><span>Can</span><span id="hp-text">-</span></div><div class="bar"><div class="bar-fill hp" id="hp-bar"></div></div>
+          <div class="stat-row"><span>Mana</span><span id="mp-text">-</span></div><div class="bar"><div class="bar-fill mp" id="mp-bar"></div></div>
+          <div class="stat-row"><span>Tecrübe</span><span id="xp-text">-</span></div><div class="bar"><div class="bar-fill xp" id="xp-bar"></div></div>
+          <div class="stat-row"><span>Seviye</span><span id="level-text">1</span></div>
+          <div class="stat-row"><span>Altın</span><span id="gold-text">0</span></div>
+        </div>
+        <div class="panel"><h3>Envanter</h3><ul id="inventory-list"></ul></div>
+        <div class="panel"><h3>Görevler</h3><ul id="quest-list"></ul></div>
+        <div class="panel">
+          <button class="help-btn" onclick="runCommand('yardım')">Komutları göster</button>
+          <button class="help-btn" onclick="startPlay()">Yeniden Başlat</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('cmd-input').addEventListener('keydown', (e) => {
+    if(e.key === 'Enter'){ const val = e.target.value; e.target.value=''; runCommand(val); }
+  });
+  log('Maceran burada başlıyor.', 'sys');
+  describeLocation();
+  renderPlayUI();
+}
+
+function log(text, cls){
+  const p = document.createElement('p'); if(cls) p.className = cls; p.textContent = text;
+  const logEl = document.getElementById('log'); logEl.appendChild(p); logEl.scrollTop = logEl.scrollHeight;
+}
+function logCmd(text){
+  const p = document.createElement('p'); p.className='cmd'; p.textContent=text;
+  const logEl = document.getElementById('log'); logEl.appendChild(p);
+}
+function currentLoc(){ return content.locations[state.location]; }
+
+function renderPlayUI(){
+  const loc = currentLoc();
+  document.getElementById('location-title').textContent = loc.title;
+  document.getElementById('location-tag').textContent = loc.tag || '';
+  document.getElementById('player-name').textContent = state.name;
+  document.getElementById('hp-text').textContent = `${state.hp}/${state.maxHp}`;
+  document.getElementById('mp-text').textContent = `${state.mp}/${state.maxMp}`;
+  document.getElementById('xp-text').textContent = `${state.xp}/${state.xpToNext}`;
+  document.getElementById('level-text').textContent = state.level;
+  document.getElementById('gold-text').textContent = state.gold;
+  document.getElementById('hp-bar').style.width = (100*state.hp/state.maxHp)+'%';
+  document.getElementById('mp-bar').style.width = (100*state.mp/state.maxMp)+'%';
+  document.getElementById('xp-bar').style.width = (100*state.xp/state.xpToNext)+'%';
+
+  const invEl = document.getElementById('inventory-list');
+  invEl.innerHTML = state.inventory.length ? '' : '<li class="empty-hint">boş</li>';
+  state.inventory.forEach(id => { const li = document.createElement('li'); li.textContent = content.items[id]?.name || id; invEl.appendChild(li); });
+
+  const questEl = document.getElementById('quest-list');
+  questEl.innerHTML = state.quests.length ? '' : '<li class="empty-hint">görev yok</li>';
+  state.quests.forEach(id => {
+    const q = content.quests[id]; if(!q) return;
+    const li = document.createElement('li');
+    li.textContent = (state.flags['done_'+id] ? '✓ ' : '• ') + q.title;
+    questEl.appendChild(li);
+  });
+
+  const dirs = {kuzey:'dir-k', guney:'dir-g', dogu:'dir-d', bati:'dir-b'};
+  Object.entries(dirs).forEach(([dir, elId]) => document.getElementById(elId).classList.toggle('active', !!loc.exits[dir]));
+}
+
+function describeLocation(){
+  const loc = currentLoc();
+  log(loc.desc);
+  (loc.items||[]).forEach(id => log(`Yerde ${content.items[id]?.name || id} duruyor.`, 'sys'));
+  (loc.npcs||[]).forEach(id => { if(content.npcs[id]) log(`${content.npcs[id].name} burada.`, 'sys'); });
+}
+function enterLocation(id){
+  state.location = id;
+  const loc = currentLoc();
+  if(loc.completesQuest && !state.flags['done_'+loc.completesQuest]){
+    state.flags['done_'+loc.completesQuest] = true;
+    if(!state.quests.includes(loc.completesQuest)) state.quests.push(loc.completesQuest);
+    log(`Görev tamamlandı: ${content.quests[loc.completesQuest]?.title || ''}`, 'good');
+  }
+  describeLocation();
+  renderPlayUI();
+}
+const DIR_MAP = {kuzey:'kuzey',k:'kuzey',guney:'guney',g:'guney',dogu:'dogu',d:'dogu',bati:'bati',b:'bati'};
+
+function runCommand(raw){
+  const text = raw.trim(); if(!text) return;
+  logCmd(text);
+  const parts = text.toLowerCase().split(/\s+/);
+  const verb = parts[0]; const rest = parts.slice(1).join(' ');
+
+  if(verb==='yardım'||verb==='help'){ log("Komutlar: git [yön], bak, envanter, durum, al [eşya], kullan [eşya], konuş [karakter], görevler",'sys'); return; }
+  if(verb==='bak'||verb==='look'){ describeLocation(); return; }
+  if(verb==='git'||verb==='go'){
+    const dir = DIR_MAP[rest] || rest; const loc = currentLoc();
+    if(loc.exits[dir]) enterLocation(loc.exits[dir]); else log("O yöne gidilemiyor.",'sys');
+    return;
+  }
+  if(['kuzey','k','guney','g','dogu','d','bati','b'].includes(verb)){
+    const dir = DIR_MAP[verb]; const loc = currentLoc();
+    if(loc.exits[dir]) enterLocation(loc.exits[dir]); else log("O yöne gidilemiyor.",'sys');
+    return;
+  }
+  if(verb==='envanter'||verb==='inventory'){
+    log(state.inventory.length ? "Envanterin: " + state.inventory.map(id => content.items[id]?.name || id).join(', ') : "Envanterin boş.",'sys');
+    return;
+  }
+  if(verb==='durum'||verb==='status'){
+    log(`${state.name} — Seviye ${state.level} | Can ${state.hp}/${state.maxHp} | Mana ${state.mp}/${state.maxMp} | Altın ${state.gold}`); return;
+  }
+  if(verb==='görevler'||verb==='quests'){
+    if(!state.quests.length){ log("Aktif görevin yok.",'sys'); return; }
+    state.quests.forEach(id => { const q = content.quests[id]; if(q) log(`${q.title}: ${q.desc}`); });
+    return;
+  }
+  if(verb==='al'||verb==='take'){
+    const loc = currentLoc();
+    const foundId = (loc.items||[]).find(id => content.items[id] && content.items[id].name.toLowerCase().includes(rest));
+    if(foundId){ loc.items = loc.items.filter(id => id!==foundId); state.inventory.push(foundId); log(`${content.items[foundId].name} aldın.`,'good'); renderPlayUI(); }
+    else log("Öyle bir şey burada yok.",'sys');
+    return;
+  }
+  if(verb==='kullan'||verb==='use'){
+    const invId = state.inventory.find(id => content.items[id] && content.items[id].name.toLowerCase().includes(rest));
+    if(!invId){ log("Onu taşımıyorsun.",'sys'); return; }
+    const item = content.items[invId];
+    if(item.heal){
+      state.hp = Math.min(state.maxHp, state.hp + item.heal);
+      state.inventory = state.inventory.filter(id => id!==invId);
+      log(`${item.name} kullandın, ${item.heal} can kazandın.`,'good'); renderPlayUI();
+    } else log(`${item.name} şu an kullanılamaz.`,'sys');
+    return;
+  }
+  if(verb==='konuş'||verb==='talk'){
+    const loc = currentLoc();
+    const npcId = (loc.npcs||[]).find(id => content.npcs[id] && content.npcs[id].name.toLowerCase().includes(rest));
+    if(!npcId){ log("Burada öyle biri yok.",'sys'); return; }
+    const npc = content.npcs[npcId];
+    log(`${npc.name}: ${npc.lines[Math.floor(Math.random()*npc.lines.length)]}`,'npc');
+    return;
+  }
+  log("Bu komutu anlamadım. 'yardım' yaz.",'sys');
+}
+
+/* Başlangıç: örnek küçük bir dünya ile açılıyor, düzenleyip değiştirebilir
+   ya da hepsini silip sıfırdan kendi hikayenizi yazabilirsiniz. */
+content.locations['koy_meydani'] = { title:'Köy Meydanı', tag:'yerleşim', desc:'Taş döşeli meydanın ortasında eski bir kuyu var.', exits:{}, items:[], npcs:[], completesQuest:null };
+content.meta.startLocation = 'koy_meydani';
+
+renderAllLists();
+</script>
+</body>
+</html>
